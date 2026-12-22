@@ -6,13 +6,15 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 from timm.layers import trunc_normal_, \
-    RotaryEmbeddingCat, use_fused_attn, apply_rot_embed_cat, DropPath, SwiGLU, GluMlp, Mlp
+    use_fused_attn, apply_rot_embed_cat, DropPath, SwiGLU, GluMlp, Mlp
 from torch import nn
 from torch.nn import LayerNorm
 from torch.utils.checkpoint import checkpoint
 from torch.nn.modules.conv import _ConvNd
 from typing import Type
 from einops import rearrange
+
+from dynamic_network_architectures.building_blocks.rotary_embedding import RotaryEmbeddingCat
 
 
 class InitWeights_He(object):

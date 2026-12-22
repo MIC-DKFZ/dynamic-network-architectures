@@ -3,16 +3,21 @@ from typing import Tuple, Callable, Optional
 
 import numpy as np
 import torch
-from timm.layers import (
-    PatchDropout,
-    trunc_normal_,
-    apply_keep_indices_nlc,
-    RotaryEmbeddingCat,
-)
+from timm.layers import trunc_normal_, apply_keep_indices_nlc
 from timm.models.eva import EvaBlock
 from torch import nn
 from torch.nn import LayerNorm
 from torch.utils.checkpoint import checkpoint
+
+try:
+    from timm.layers import PatchDropoutWithIndices
+except ImportError:  # timm < 1.0.19
+    from functools import partial
+    from timm.layers import PatchDropout
+
+    PatchDropoutWithIndices = partial(PatchDropout, return_indices=True)
+
+from dynamic_network_architectures.building_blocks.rotary_embedding import RotaryEmbeddingCat
 
 
 class Eva(nn.Module):
@@ -79,11 +84,7 @@ class Eva(nn.Module):
         )
         self.pos_drop = nn.Dropout(p=pos_drop_rate)
         if patch_drop_rate > 0:
-            self.patch_drop = PatchDropout(
-                patch_drop_rate,
-                num_prefix_tokens=self.num_prefix_tokens,
-                return_indices=True,
-            )
+            self.patch_drop = PatchDropoutWithIndices(patch_drop_rate, num_prefix_tokens=self.num_prefix_tokens)
         else:
             self.patch_drop = None
 
@@ -193,7 +194,8 @@ class Eva(nn.Module):
         if self.patch_drop is not None:
             x, keep_indices = self.patch_drop(x)
             if rot_pos_embed is not None and keep_indices is not None:
-                rot_pos_embed = apply_keep_indices_nlc(x, rot_pos_embed, keep_indices)
+                # each image keeps other patches: (batch, 1, patches, dim), so that it broadcasts over the attention heads
+                rot_pos_embed = apply_keep_indices_nlc(x, rot_pos_embed, keep_indices).unsqueeze(1)
             return x, rot_pos_embed, keep_indices
         else:
             return x, rot_pos_embed, None

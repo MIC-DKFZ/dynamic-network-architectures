@@ -2,7 +2,6 @@ from typing import Tuple
 import torch
 from torch import nn
 
-from timm.layers import RotaryEmbeddingCat
 from dynamic_network_architectures.architectures.abstract_arch import (
     AbstractDynamicNetworkArchitectures,
     test_submodules_loadable,
@@ -15,6 +14,7 @@ from dynamic_network_architectures.building_blocks.patch_encode_decode import (
     PatchEmbed_deeper,
     PatchEmbedDeeperControlled,
 )
+from dynamic_network_architectures.building_blocks.rotary_embedding import RotaryEmbeddingCat
 from dynamic_network_architectures.initialization.weight_init import InitWeights_He
 from einops import rearrange
 
