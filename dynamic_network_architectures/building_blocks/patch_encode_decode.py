@@ -375,12 +375,22 @@ class PatchEmbedDeeperControlled(nn.Module):
             )
         # ------------------------ END CONTRIBUTION BY STUDENT ----------------------- #
 
+    def _scaled_proj(self, i: int, x: torch.Tensor) -> torch.Tensor:
+        """
+        The gradient of scale_proj_to_tokens[i] is one sum over all tokens and channels. In fp16 (autocast without
+        torch.compile) this is the first gradient of the network to overflow, which makes GradScaler lower the loss
+        scale again and again. The product is therefore computed in the dtype of the parameter (fp32 under autocast),
+        so that this gradient is as well.
+        """
+        p, scale = self.proj_to_tokens[i](x), self.scale_proj_to_tokens[i]
+        return (scale * p.to(scale.dtype)).to(p.dtype)
+
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         # Stem
         x = self.stem(x)
         # Add_skips idea of Luc.bouteille@uk-essen.de
         if self.add_skips:
-            p = self.scale_proj_to_tokens[0] * self.proj_to_tokens[0](x)
+            p = self._scaled_proj(0, x)
 
         # Progressive encoding through residual stages
         for i, stage in enumerate(self.stages):
@@ -388,7 +398,7 @@ class PatchEmbedDeeperControlled(nn.Module):
             # Do skip projection to token grid
             if self.add_skips and i < len(self.stages) - 1:
                 j = i + 1
-                p = p + self.scale_proj_to_tokens[j] * self.proj_to_tokens[j](x)
+                p = p + self._scaled_proj(j, x)
 
         # Final projection to embedding tokens
         x = self.final_proj(x)
